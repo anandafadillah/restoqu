@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resto-Qu</title>
+  
+  <!-- CDN Wajib -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Poppins', 'sans-serif'] },
+          colors: {
+            primary: { 50:'#fdf4ff', 500:'#d946ef', 600:'#c026d3', 700:'#a21caf' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    #header-wrapper, .header-outer, #footer-wrapper, .sidebar-wrapper, .post-footer, .comments { display: none !important; }
+    .main-outer, .content-inner, .post-outer { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+    body { background-color: #f8fafc; margin: 0; overflow-x: hidden; }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,.8); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .hidden { display: none; }
+    .status-badge { padding: 4px 12px; border-radius: 99px; font-size: .7rem; font-weight: 700; text-transform: uppercase; }
+    .bg-order-masuk { background: #fee2e2; color: #991b1b; }
+    .bg-order-proses { background: #fef9c3; color: #854d0e; }
+    .bg-order-selesai { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+  <div style="display:none">
+    <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800" alt="Thumbnail" />
+  </div>
+
+  <div id="app" class="min-h-screen flex flex-col">
+    
+    <!-- LOGIN PAGE -->
+    <div id="login-page" class="flex-grow flex items-center justify-center p-4 bg-slate-50">
+      <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl p-10 space-y-8 border border-slate-100">
+        <div class="text-center">
+          <div class="w-20 h-20 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-6 text-white text-4xl shadow-lg rotate-3">
+            <i class="fas fa-utensils"></i>
+          </div>
+          <h1 class="text-3xl font-extrabold text-slate-800">Resto-Qu</h1>
+          <p class="text-slate-400 text-sm mt-2">Sistem Manajemen Restoran Modern</p>
+        </div>
+        
+        <div class="flex gap-2 p-1 bg-slate-100 rounded-xl mb-4">
+           <button id="btn-tab-staf" onclick="switchLoginTab('staf')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white shadow-sm text-primary-600 transition">Staf</button>
+           <button id="btn-tab-guest" onclick="switchLoginTab('guest')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 transition">Pelanggan</button>
+        </div>
+
+        <div id="login-staf-section">
+          <form id="login-form" class="space-y-5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Username</label>
+              <input type="text" id="username" required class="w-full px-5 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none transition">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Password</label>
+              <input type="password" id="password" required class="w-full px-5 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none transition">
+            </div>
+            <button type="submit" class="w-full bg-primary-600 text-white py-4 rounded-2xl font-bold hover:bg-primary-700 transition transform hover:scale-[1.02] shadow-xl">MASUK</button>
+          </form>
+        </div>
+
+        <div id="login-guest-section" class="hidden text-center space-y-6">
+           <p class="text-slate-500 text-sm">Silakan masukkan nomor meja Anda untuk mulai memesan.</p>
+           <input type="number" id="guest-table" placeholder="Nomor Meja" class="w-full px-5 py-3 text-center text-2xl font-bold border border-slate-200 rounded-xl outline-none">
+           <button onclick="handleGuestOrder()" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold hover:bg-slate-900 transition shadow-xl">MULAI PESAN</button>
+        </div>
+
+        <p id="login-error" class="text-red-500 text-sm text-center hidden font-medium"></p>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div id="main-content" class="hidden flex-grow flex flex-col md:flex-row">
+      <!-- SIDEBAR -->
+      <aside class="w-full md:w-72 bg-slate-900 text-white flex flex-col shrink-0">
+        <div class="p-8">
+          <h2 class="text-2xl font-black italic tracking-tighter text-primary-400">RESTO-QU</h2>
+          <div class="mt-4 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-primary-400 font-bold" id="user-initial">A</div>
+            <div>
+              <p id="user-name-display" class="text-sm font-bold truncate max-w-[150px]"></p>
+              <p id="user-role-display" class="text-[10px] text-slate-400 uppercase tracking-widest font-bold"></p>
+            </div>
+          </div>
+        </div>
+        <nav id="nav-menu" class="flex-grow p-4 space-y-2 overflow-y-auto"></nav>
+        <div class="p-6 border-t border-slate-800">
+          <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-5 py-3 text-red-400 hover:bg-red-500/10 rounded-2xl transition font-bold text-sm">
+            <i class="fas fa-power-off"></i> Keluar
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN AREA -->
+      <main class="flex-grow bg-slate-50 p-6 md:p-10 overflow-y-auto">
+        <header class="flex justify-between items-center mb-10">
+          <h2 id="page-title" class="text-3xl font-black text-slate-800 tracking-tight"></h2>
+          <div id="current-time" class="text-right hidden md:block">
+            <div class="jam text-xl font-black text-slate-800"></div>
+            <div class="tgl text-xs font-bold text-slate-400 uppercase"></div>
+          </div>
+        </header>
+        <div id="content-area"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- OVERLAYS -->
+  <div id="loading" class="loading-overlay hidden">
+    <div class="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+    <p class="mt-4 font-black text-primary-600 text-sm tracking-widest uppercase">Memproses...</p>
+  </div>
+  
+  <div id="toast" class="hidden fixed bottom-8 right-8 z-[100] flex items-center gap-4 px-6 py-4 rounded-2xl shadow-2xl bg-white border border-slate-100 animate-bounce">
+    <div id="toast-icon" class="w-10 h-10 rounded-full flex items-center justify-center font-bold"></div>
+    <p id="toast-msg" class="text-sm font-bold text-slate-700"></p>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script>
+    const IS_PREVIEW = true;
+    const GAS_URL = '';
+
+    const DUMMY_DATA = {
+      users: [
+        { id:'1', username:'admin', password:'resto2026', nama:'Budi Owner', role:'super_admin' },
+        { id:'2', username:'kasir', password:'resto2026', nama:'Siti Kasir', role:'kasir' }
+      ],
+      menu_makanan: [
+        { id:'m1', nama_menu:'Nasi Goreng Spesial', kategori:'Makanan', harga:25000, image_url:'https://images.unsplash.com/photo-1512058560366-cd2427ff66de?auto=format&fit=crop&w=300', status_stok:'Tersedia' },
+        { id:'m2', nama_menu:'Es Teh Manis', kategori:'Minuman', harga:5000, image_url:'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=300', status_stok:'Tersedia' },
+        { id:'m3', nama_menu:'Ayam Bakar Madu', kategori:'Makanan', harga:35000, image_url:'https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=300', status_stok:'Tersedia' }
+      ],
+      pesanan: [
+        { id:'p1', customer_name:'Andi', no_meja:'5', items_json:'[{"name":"Nasi Goreng","qty":2}]', total_bayar:50000, metode_bayar:'QRIS', status_bayar:'LUNAS', status_order:'SELESAI', timestamp: new Date() }
+      ],
+      settings: [
+        { key: 'nama_resto', value: 'Resto-Qu Modern' },
+        { key: 'qris_url', value: 'https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg' }
+      ]
+    };
+
+    let currentUser = null;
+    let cart = [];
+    let state = { pesanan: [], menu_makanan: [], settings: {} };
+
+    window.onload = () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+      document.getElementById('login-form').onsubmit = handleLogin;
+    };
+
+    function updateClock() {
+      const now = new Date();
+      const t = document.querySelector('.jam');
+      const d = document.querySelector('.tgl');
+      if(t) t.innerText = now.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      if(d) d.innerText = now.toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'short'});
+    }
+
+    function switchLoginTab(type) {
+      const isStaf = type === 'staf';
+      document.getElementById('login-staf-section').classList.toggle('hidden', !isStaf);
+      document.getElementById('login-guest-section').classList.toggle('hidden', isStaf);
+      document.getElementById('btn-tab-staf').className = isStaf ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white shadow-sm text-primary-600 transition' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 transition';
+      document.getElementById('btn-tab-guest').className = !isStaf ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white shadow-sm text-primary-600 transition' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 transition';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      showLoading(true);
+      if (IS_PREVIEW) {
+        const user = DUMMY_DATA.users.find(x => x.username === u && x.password === p);
+        setTimeout(() => {
+          user ? renderApp(user) : showError('Login Gagal');
+          showLoading(false);
+        }, 800);
+      } else {
+        try {
+          const res = await callGAS('loginUser', [u, p]);
+          res.success ? renderApp(res.user) : showError(res.message);
+        } catch { showError('Koneksi Error'); }
+        finally { showLoading(false); }
+      }
+    }
+
+    function handleGuestOrder() {
+      const table = document.getElementById('guest-table').value;
+      if (!table) return toast('Masukkan nomor meja', 'error');
+      renderApp({ nama: 'Pelanggan Meja ' + table, role: 'pelanggan', table: table });
+    }
+
+    function renderApp(user) {
+      currentUser = user;
+      document.getElementById('login-page').classList.add('hidden');
+      document.getElementById('main-content').classList.remove('hidden');
+      document.getElementById('user-name-display').innerText = user.nama;
+      document.getElementById('user-role-display').innerText = user.role.replace('_',' ');
+      document.getElementById('user-initial').innerText = user.nama[0].toUpperCase();
+      buildMenu(user.role);
+      navigateTo(user.role === 'pelanggan' ? 'order' : 'dashboard');
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      cart = [];
+      document.getElementById('main-content').classList.add('hidden');
+      document.getElementById('login-page').classList.remove('hidden');
+    }
+
+    function buildMenu(role) {
+      const menus = [
+        { id:'dashboard', icon:'fa-chart-pie', label:'Dashboard', roles:['super_admin','kasir'] },
+        { id:'order', icon:'fa-book-open', label:'Menu Digital', roles:['pelanggan','super_admin'] },
+        { id:'transaksi', icon:'fa-receipt', label:'Pesanan Aktif', roles:['super_admin','kasir','pelayan'] },
+        { id:'master', icon:'fa-hamburger', label:'Kelola Menu', roles:['super_admin'] },
+        { id:'laporan', icon:'fa-file-invoice-dollar', label:'Laporan', roles:['super_admin'] }
+      ];
+      document.getElementById('nav-menu').innerHTML = menus
+        .filter(m => m.roles.includes(role))
+        .map(m => `<button onclick="navigateTo('${m.id}')" class="nav-item w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition hover:bg-white/10 group font-bold text-sm">
+          <i class="fas ${m.icon} text-slate-500 group-hover:text-primary-400"></i> <span>${m.label}</span>
+        </button>`).join('');
+    }
+
+    async function navigateTo(pageId) {
+      const area = document.getElementById('content-area');
+      const title = document.getElementById('page-title');
+      showLoading(true);
+      await syncData();
+      showLoading(false);
+      title.innerText = pageId.toUpperCase();
+      switch(pageId) {
+        case 'dashboard': renderDashboard(area); break;
+        case 'order': renderOrder(area); break;
+        case 'transaksi': renderTransaksi(area); break;
+        case 'master': renderMaster(area); break;
+      }
+    }
+
+    async function syncData() {
+      if (IS_PREVIEW) {
+        state.menu_makanan = DUMMY_DATA.menu_makanan;
+        state.pesanan = DUMMY_DATA.pesanan;
+        state.settings = { nama_resto: 'Resto-Qu', qris_url: DUMMY_DATA.settings[1].value };
+      } else {
+        const [m, p, s] = await Promise.all([
+          callGAS('getData', ['menu_makanan']),
+          callGAS('getData', ['pesanan']),
+          callGAS('getData', ['settings'])
+        ]);
+        state.menu_makanan = m;
+        state.pesanan = p;
+        state.settings = s.reduce((a, v) => ({ ...a, [v.key]: v.value }), {});
+      }
+    }
+
+    function renderDashboard(container) {
+      const todaySales = state.pesanan.filter(p => p.status_bayar === 'LUNAS').reduce((a, b) => a + Number(b.total_bayar), 0);
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+            <p class="text-xs font-black text-slate-400 uppercase tracking-widest">Penjualan Hari Ini</p>
+            <p class="text-3xl font-black text-slate-800 mt-2">Rp ${todaySales.toLocaleString()}</p>
+          </div>
+          <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+            <p class="text-xs font-black text-slate-400 uppercase tracking-widest">Pesanan Aktif</p>
+            <p class="text-3xl font-black text-slate-800 mt-2">${state.pesanan.filter(p => p.status_order !== 'SELESAI').length}</p>
+          </div>
+          <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+            <p class="text-xs font-black text-slate-400 uppercase tracking-widest">Total Menu</p>
+            <p class="text-3xl font-black text-slate-800 mt-2">${state.menu_makanan.length}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOrder(container) {
+      container.innerHTML = `
+        <div class="flex flex-col lg:flex-row gap-8">
+          <div class="flex-grow">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              ${state.menu_makanan.map(m => `
+                <div class="bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-100 group">
+                  <img src="${m.image_url}" class="w-full h-48 object-cover group-hover:scale-105 transition duration-500">
+                  <div class="p-6">
+                    <p class="text-xs font-bold text-primary-500 uppercase">${m.kategori}</p>
+                    <h3 class="font-bold text-slate-800 mt-1">${m.nama_menu}</h3>
+                    <div class="flex items-center justify-between mt-4">
+                      <span class="font-black text-slate-900 text-lg">Rp ${Number(m.harga).toLocaleString()}</span>
+                      <button onclick="addToCart('${m.id}')" class="w-10 h-10 bg-slate-100 text-slate-800 rounded-xl hover:bg-primary-600 hover:text-white transition">
+                        <i class="fas fa-plus"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="w-full lg:w-96 shrink-0">
+             <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-100 sticky top-10">
+                <h3 class="font-black text-xl text-slate-800 mb-6 flex items-center gap-2">
+                  <i class="fas fa-shopping-basket text-primary-500"></i> Keranjang
+                </h3>
+                <div id="cart-items" class="space-y-4 mb-8">
+                   <p class="text-slate-400 italic text-sm text-center py-10">Keranjang kosong</p>
+                </div>
+                <div class="border-t pt-6 space-y-4">
+                   <div class="flex justify-between font-black text-slate-800 text-xl">
+                      <span>Total</span>
+                      <span id="cart-total">Rp 0</span>
+                   </div>
+                   <button onclick="checkout()" class="w-full bg-primary-600 text-white py-4 rounded-2xl font-black hover:bg-primary-700 transition">PESAN SEKARANG</button>
+                </div>
+             </div>
+          </div>
+        </div>
+      `;
+      updateCartUI();
+    }
+
+    function addToCart(id) {
+      const menu = state.menu_makanan.find(m => m.id === id);
+      const exists = cart.find(c => c.id === id);
+      if (exists) exists.qty++;
+      else cart.push({ ...menu, qty: 1 });
+      updateCartUI();
+      toast(menu.nama_menu + ' ditambahkan');
+    }
+
+    function updateCartUI() {
+      const el = document.getElementById('cart-items');
+      if (!el) return;
+      if (cart.length === 0) {
+        el.innerHTML = '<p class="text-slate-400 italic text-sm text-center py-10">Keranjang kosong</p>';
+        document.getElementById('cart-total').innerText = 'Rp 0';
+        return;
+      }
+      el.innerHTML = cart.map(item => `
+        <div class="flex justify-between items-center bg-slate-50 p-4 rounded-2xl">
+          <div class="flex-grow">
+            <p class="font-bold text-slate-800 text-sm">${item.nama_menu}</p>
+            <p class="text-xs text-slate-500">Rp ${Number(item.harga).toLocaleString()} x ${item.qty}</p>
+          </div>
+          <div class="flex items-center gap-3">
+             <button onclick="changeQty('${item.id}', -1)" class="w-6 h-6 bg-white border rounded shadow-sm text-xs">-</button>
+             <button onclick="changeQty('${item.id}', 1)" class="w-6 h-6 bg-white border rounded shadow-sm text-xs">+</button>
+          </div>
+        </div>
+      `).join('');
+      const total = cart.reduce((a, b) => a + (b.harga * b.qty), 0);
+      document.getElementById('cart-total').innerText = 'Rp ' + total.toLocaleString();
+    }
+
+    function changeQty(id, delta) {
+      const idx = cart.findIndex(c => c.id === id);
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      updateCartUI();
+    }
+
+    async function checkout() {
+      if (cart.length === 0) return toast('Keranjang masih kosong', 'error');
+      const total = cart.reduce((a, b) => a + (b.harga * b.qty), 0);
+      
+      const payload = {
+        customer_name: currentUser.nama,
+        no_meja: currentUser.table || '0',
+        items_json: JSON.stringify(cart),
+        total_bayar: total,
+        metode_bayar: 'QRIS',
+        status_bayar: 'PENDING',
+        status_order: 'MASUK'
+      };
+
+      showLoading(true);
+      if (IS_PREVIEW) {
+        setTimeout(() => {
+          showLoading(false);
+          renderPaymentQR(total);
+          cart = [];
+        }, 1000);
+      } else {
+        await callGAS('addData', ['pesanan', payload]);
+        showLoading(false);
+        renderPaymentQR(total);
+        cart = [];
+      }
+    }
+
+    function renderPaymentQR(total) {
+      const area = document.getElementById('content-area');
+      area.innerHTML = `
+        <div class="max-w-md mx-auto bg-white rounded-3xl p-10 shadow-2xl text-center border-4 border-primary-100">
+           <h2 class="text-2xl font-black text-slate-800 mb-2">PEMBAYARAN QRIS</h2>
+           <p class="text-slate-500 text-sm mb-6">Total Tagihan: <span class="font-black text-primary-600">Rp ${total.toLocaleString()}</span></p>
+           <div class="bg-slate-50 p-4 rounded-3xl mb-6">
+              <img src="${state.settings.qris_url}" class="w-full mx-auto max-w-[250px]">
+           </div>
+           <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-8">Scan QR Diatas untuk Membayar</p>
+           <button onclick="navigateTo('transaksi')" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-black">LIHAT STATUS PESANAN</button>
+        </div>
+      `;
+    }
+
+    function renderTransaksi(container) {
+      const data = currentUser.role === 'pelanggan' ? state.pesanan.filter(p => p.customer_name === currentUser.nama) : state.pesanan;
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Meja</th>
+                  <th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Pelanggan</th>
+                  <th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Total</th>
+                  <th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status Order</th>
+                  <th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Bayar</th>
+                  ${currentUser.role !== 'pelanggan' ? '<th class="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Aksi</th>' : ''}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${data.length === 0 ? '<tr><td colspan="6" class="p-10 text-center italic text-slate-400">Belum ada pesanan</td></tr>' : 
+                  data.map(p => `
+                  <tr class="hover:bg-slate-50 transition">
+                    <td class="px-8 py-6 font-black text-slate-800">${p.no_meja}</td>
+                    <td class="px-8 py-6 font-bold text-slate-600">${p.customer_name}</td>
+                    <td class="px-8 py-6 font-black text-slate-800">Rp ${Number(p.total_bayar).toLocaleString()}</td>
+                    <td class="px-8 py-6">
+                      <span class="status-badge bg-order-${p.status_order.toLowerCase()}">${p.status_order}</span>
+                    </td>
+                    <td class="px-8 py-6">
+                      <span class="status-badge ${p.status_bayar === 'LUNAS' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${p.status_bayar}</span>
+                    </td>
+                    ${currentUser.role !== 'pelanggan' ? `
+                    <td class="px-8 py-6">
+                      <button onclick="updateStat('${p.id}', 'PROSES', 'PENDING')" class="p-2 text-blue-500 hover:bg-blue-50 rounded-lg"><i class="fas fa-spinner"></i></button>
+                      <button onclick="updateStat('${p.id}', 'SELESAI', 'LUNAS')" class="p-2 text-green-500 hover:bg-green-50 rounded-lg"><i class="fas fa-check-circle"></i></button>
+                    </td>` : ''}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function updateStat(id, sOrder, sBayar) {
+      showLoading(true);
+      if (IS_PREVIEW) {
+        const idx = state.pesanan.findIndex(p => p.id === id);
+        state.pesanan[idx].status_order = sOrder;
+        state.pesanan[idx].status_bayar = sBayar;
+        setTimeout(() => { showLoading(false); toast('Status diperbarui'); navigateTo('transaksi'); }, 500);
+      } else {
+        await callGAS('updateOrderStatus', [id, sOrder, sBayar]);
+        showLoading(false);
+        toast('Status diperbarui');
+        navigateTo('transaksi');
+      }
+    }
+
+    // UTILITIES
+    function showLoading(s) { document.getElementById('loading').classList.toggle('hidden', !s); }
+    function showError(m) { const e = document.getElementById('login-error'); e.innerText = m; e.classList.remove('hidden'); }
+    function toast(m, t='success') {
+      const e = document.getElementById('toast');
+      const i = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-msg');
+      i.className = `w-10 h-10 rounded-full flex items-center justify-center font-bold ${t === 'success' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`;
+      i.innerHTML = t === 'success' ? '✓' : '✕';
+      msg.innerText = m;
+      e.classList.remove('hidden');
+      setTimeout(() => e.classList.add('hidden'), 3000);
+    }
+
+    function callGAS(func, args = []) {
+      return new Promise((res, rej) => {
+        if (typeof google !== 'undefined') google.script.run.withSuccessHandler(res).withFailureHandler(rej)[func](...args);
+        else rej('GAS missing');
+      });
+    }
+  </script>
+</body>
+</html>
